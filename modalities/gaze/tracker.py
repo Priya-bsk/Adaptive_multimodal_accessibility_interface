@@ -108,7 +108,6 @@ class GazeTracker:
         right_iris_pts = [pts[i] for i in RIGHT_IRIS] if len(pts) > max(RIGHT_IRIS) else None
 
         out["face_detected"] = True
-        out["eyes_detected"] = True
 
         # Normalize iris position within each eye to reduce head-position drift.
         if left_iris_pts and right_iris_pts:
@@ -122,15 +121,10 @@ class GazeTracker:
             ix = (left_center[0] + right_center[0]) / 2.0
             iy = (left_center[1] + right_center[1]) / 2.0
 
-        self._gaze_filter.append((ix, iy))
-        filtered_x = median(point[0] for point in self._gaze_filter)
-        filtered_y = median(point[1] for point in self._gaze_filter)
-        out["raw_gaze"] = (filtered_x, filtered_y)
-        self._history.append((filtered_x, filtered_y))
-
         # Blink detection via eye aspect ratio
         ear = (_eye_aspect_ratio(left_eye_pts) + _eye_aspect_ratio(right_eye_pts)) / 2.0
         eyes_closed = ear < self.BLINK_EAR_THRESHOLD
+        out["eyes_detected"] = not eyes_closed
         blink_edge = eyes_closed and not self._eyes_closed_prev
         self._eyes_closed_prev = eyes_closed
 
@@ -138,9 +132,20 @@ class GazeTracker:
             out["blink"] = True
             self._last_blink_time = now
 
+        if eyes_closed:
+            self._gaze_filter.clear()
+            self._history.clear()
+            return out
+
+        self._gaze_filter.append((ix, iy))
+        filtered_x = median(point[0] for point in self._gaze_filter)
+        filtered_y = median(point[1] for point in self._gaze_filter)
+        out["raw_gaze"] = (filtered_x, filtered_y)
+        self._history.append((filtered_x, filtered_y))
+
         stability = self._stability()
         out["reliability"] = compute_gaze_reliability(GazeReliabilityInputs(
-            face_detected=True, eyes_detected=True,
+            face_detected=True, eyes_detected=not eyes_closed,
             eye_landmark_visibility=1.0, gaze_stability=stability,
         ))
         return out
