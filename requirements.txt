@@ -1,0 +1,19 @@
+# Adaptive Multimodal Accessibility Interface
+# Core GUI
+PySide6==6.8.2.1
+
+# Computer Vision / Hand & Face tracking
+opencv-python>=4.9.0
+mediapipe==0.10.21
+
+# Voice recognition (local Whisper)
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+numpy>=1.26.0
+
+# Computer control
+pyautogui>=0.9.54
+pynput>=1.7.6
+
+# Testing
+pytest>=8.0.0

@@ -1,0 +1,110 @@
+/* Dark modern accessibility dashboard theme */
+
+QWidget {
+    background-color: #12141a;
+    color: #e8eaf0;
+    font-family: "Segoe UI", "Inter", sans-serif;
+    font-size: 14px;
+}
+
+#HeaderBar {
+    background-color: #1a1d26;
+    border-bottom: 2px solid #2a2f3d;
+}
+
+#AppTitle {
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+#StatusPill {
+    border-radius: 12px;
+    padding: 4px 14px;
+    font-weight: 600;
+}
+
+.Card {
+    background-color: #1a1d26;
+    border: 1px solid #262b38;
+    border-radius: 14px;
+    padding: 14px;
+}
+
+.CardTitle {
+    font-size: 13px;
+    font-weight: 700;
+    color: #9aa3b8;
+    letter-spacing: 1px;
+}
+
+QProgressBar {
+    border: none;
+    border-radius: 8px;
+    background-color: #23273350;
+    height: 18px;
+    text-align: center;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+QProgressBar::chunk {
+    border-radius: 8px;
+    background-color: #4f8cff;
+}
+
+QProgressBar[level="good"]::chunk { background-color: #34c77b; }
+QProgressBar[level="moderate"]::chunk { background-color: #f2b84b; }
+QProgressBar[level="poor"]::chunk { background-color: #ef5a5a; }
+
+QPushButton {
+    background-color: #2a2f3d;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-weight: 700;
+    font-size: 15px;
+    color: #ffffff;
+    min-height: 28px;
+}
+
+QPushButton:hover { background-color: #363c4d; }
+QPushButton:pressed { background-color: #232733; }
+QPushButton:focus { outline: 2px solid #4f8cff; }
+
+#StartButton { background-color: #2e7d4f; }
+#StartButton:hover { background-color: #34925c; }
+
+#PauseButton { background-color: #a5771f; }
+#PauseButton:hover { background-color: #bf8b25; }
+
+#StopButton { background-color: #b23b3b; }
+#StopButton:hover { background-color: #cc4646; }
+
+QRadioButton {
+    font-size: 15px;
+    padding: 6px;
+    spacing: 10px;
+}
+
+QRadioButton::indicator {
+    width: 18px;
+    height: 18px;
+}
+
+#DecisionBanner {
+    background-color: #1e2433;
+    border-left: 4px solid #4f8cff;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    color: #cfd6e6;
+}
+
+#LogList {
+    background-color: #14161d;
+    border: 1px solid #262b38;
+    border-radius: 10px;
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+}
