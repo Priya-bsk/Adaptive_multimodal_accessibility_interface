@@ -1,0 +1,53 @@
+"""
+Voice command vocabulary and parsing (PRD section 22-23).
+
+Pure text-in / ActionType-out logic, independent of Whisper, so it can be
+unit tested directly (see tests/test_commands.py).
+"""
+
+import re
+from typing import Optional
+
+from models.events import ActionType
+
+# Ordered so more specific phrases (e.g. "double click") are checked before
+# shorter substrings ("click").
+COMMAND_MAP = [
+    (r"\bdouble\s*click\b", ActionType.DOUBLE_CLICK),
+    (r"\bright\s*click\b", ActionType.RIGHT_CLICK),
+    (r"\bclick\b", ActionType.CLICK),
+    (r"\bscroll\s*up\b", ActionType.SCROLL_UP),
+    (r"\bscroll\s*down\b", ActionType.SCROLL_DOWN),
+    (r"\bgo\s*back\b|\bback\b", ActionType.BACK),
+    (r"\bgo\s*forward\b|\bforward\b", ActionType.FORWARD),
+    (r"\bopen\s*browser\b", ActionType.OPEN_BROWSER),
+    (r"\bopen\s*calculator\b", ActionType.OPEN_CALCULATOR),
+    (r"\bselect\s*all\b", ActionType.SELECT_ALL),
+    (r"\bcopy\b", ActionType.COPY),
+    (r"\bpaste\b", ActionType.PASTE),
+]
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"[^a-z\s]", "", text.lower()).strip()
+
+
+def parse_command(text: str) -> Optional[ActionType]:
+    """Return the matching ActionType for recognized text, or None if the
+    utterance doesn't match the supported command vocabulary."""
+    if not text:
+        return None
+    normalized = normalize(text)
+    for pattern, action in COMMAND_MAP:
+        if re.search(pattern, normalized):
+            return action
+    return None
+
+
+SUPPORTED_PHRASES = [
+    "click", "double click", "right click",
+    "scroll up", "scroll down",
+    "go back", "go forward",
+    "open browser", "open calculator",
+    "copy", "paste", "select all",
+]
