@@ -126,7 +126,7 @@ class VoiceWorker(QObject):
         self._recognizer = None
         self._mic = None
         self._context = ContextAnalyzer()
-        self._noise_floor_rms = 0.0008
+        self._noise_floor_rms = SETTINGS.AUDIO_NOISE_FLOOR_RMS
 
     def start(self):
         try:

@@ -11,6 +11,8 @@ from typing import Optional
 
 import numpy as np
 
+from config.settings import SETTINGS
+
 
 def _label(score: float) -> str:
     if score >= 70:
@@ -68,8 +70,9 @@ class ContextAnalyzer:
         except Exception:
             return 0.0
 
-    def estimate_noise(self, audio_rms: Optional[float], noise_floor: float = 0.0008,
-                       noise_ceiling: float = 0.08) -> float:
+    def estimate_noise(self, audio_rms: Optional[float],
+                       noise_floor: float = SETTINGS.AUDIO_NOISE_FLOOR_RMS,
+                       noise_ceiling: float = SETTINGS.AUDIO_NOISE_CEILING_RMS) -> float:
         """Return a 0-100 background-noise score based on room-level mic energy.
 
         This intentionally tracks the room's background sound, not the user's voice.

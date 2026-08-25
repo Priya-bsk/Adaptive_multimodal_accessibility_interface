@@ -38,6 +38,13 @@ def test_ambient_noise_and_speech_signal_are_measured_separately():
     assert noise_score <= 100.0
 
 
+def test_background_noise_uses_realistic_rms_range():
+    analyzer = ContextAnalyzer()
+    assert analyzer.estimate_noise(0.0008) == 0.0
+    assert 0.0 < analyzer.estimate_noise(0.005) < 50.0
+    assert analyzer.estimate_noise(0.02) == 100.0
+
+
 def test_voice_recognition_uses_current_rms_for_confidence():
     window = MainWindow.__new__(MainWindow)
     window.app_state = AppState.ACTIVE
@@ -92,10 +99,12 @@ def test_manual_voice_mode_allows_voice_command_execution():
 
 def test_scroll_down():
     assert parse_command("scroll down") == ActionType.SCROLL_DOWN
+    assert parse_command("DOWN") == ActionType.SCROLL_DOWN
 
 
 def test_scroll_up():
     assert parse_command("please scroll up now") == ActionType.SCROLL_UP
+    assert parse_command("UP") == ActionType.SCROLL_UP
 
 
 def test_double_click_before_click():

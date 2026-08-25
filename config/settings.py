@@ -49,6 +49,8 @@ class Settings:
     AUDIO_SAMPLE_RATE: int = 16000
     AUDIO_BLOCK_SECONDS: float = 1.5
     VOICE_SIGNAL_MIN_RMS: float = 0.0008
+    AUDIO_NOISE_FLOOR_RMS: float = 0.0008
+    AUDIO_NOISE_CEILING_RMS: float = 0.02
 
     # ---- Whisper ----
     WHISPER_MODEL_SIZE: str = "base"
