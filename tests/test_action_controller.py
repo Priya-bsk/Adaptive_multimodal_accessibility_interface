@@ -24,6 +24,13 @@ def test_low_confidence_action_is_rejected():
     backend.click.assert_not_called()
 
 
+def test_manual_voice_threshold_override_allows_twenty_percent():
+    controller, backend = make_controller(min_confidence=50.0)
+    event = InputEvent(modality=Modality.VOICE, action=ActionType.CLICK, confidence=20)
+    assert controller.execute(event, now=0.0, min_confidence=20.0) is True
+    backend.click.assert_called_once()
+
+
 def test_cooldown_blocks_rapid_repeats():
     controller, backend = make_controller()
     e1 = InputEvent(modality=Modality.GESTURE, action=ActionType.CLICK, confidence=90)
@@ -78,3 +85,13 @@ def test_scroll_sends_visible_wheel_tick():
     assert controller.execute(down, now=1.0) is True
     backend.scroll.assert_any_call(5)
     backend.scroll.assert_any_call(-5)
+
+
+def test_voice_scroll_uses_larger_scroll_amount():
+    controller, backend = make_controller()
+    up = InputEvent(modality=Modality.VOICE, action=ActionType.SCROLL_UP, confidence=90)
+    down = InputEvent(modality=Modality.VOICE, action=ActionType.SCROLL_DOWN, confidence=90)
+    assert controller.execute(up, now=0.0) is True
+    assert controller.execute(down, now=1.0) is True
+    backend.scroll.assert_any_call(100)
+    backend.scroll.assert_any_call(-100)

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from config.settings import SETTINGS
-from models.events import ActionType, InputEvent
+from models.events import ActionType, InputEvent, Modality
 
 try:
     import pyautogui
@@ -56,13 +56,15 @@ class ActionController:
     def _cooldown_ok(self, now: float) -> bool:
         return (now - self._last_action_time) >= self.settings.ACTION_COOLDOWN
 
-    def execute(self, event: InputEvent, now: Optional[float] = None) -> bool:
+    def execute(self, event: InputEvent, now: Optional[float] = None,
+                min_confidence: Optional[float] = None) -> bool:
         """Attempt to execute an InputEvent. Returns True if executed."""
         now = now if now is not None else time()
+        confidence_threshold = self.min_confidence if min_confidence is None else min_confidence
 
         if self._stopped:
             return False
-        if event.confidence < self.min_confidence:
+        if event.confidence < confidence_threshold:
             return False
         # DRAG_END / PAUSE are exempt from cooldown so a drag can be released promptly.
         if event.action not in (
@@ -96,13 +98,14 @@ class ActionController:
             ActionType.RIGHT_CLICK: lambda e: self._right_click(e),
             ActionType.SCREENSHOT: lambda e: self._screenshot(),
             ActionType.MOVE_MOUSE: lambda e: b.moveTo(*self._xy(e)) if self._xy(e) else None,
-            ActionType.SCROLL_UP: lambda e: b.scroll(self.settings.SCROLL_AMOUNT),
-            ActionType.SCROLL_DOWN: lambda e: b.scroll(-self.settings.SCROLL_AMOUNT),
+            ActionType.SCROLL_UP: lambda e: self._scroll(e),
+            ActionType.SCROLL_DOWN: lambda e: self._scroll(e),
             ActionType.DRAG_START: lambda e: self._drag_start(),
             ActionType.DRAG_END: lambda e: self._drag_end(),
             ActionType.BACK: lambda e: b.hotkey("alt", "left"),
             ActionType.FORWARD: lambda e: b.hotkey("alt", "right"),
             ActionType.OPEN_BROWSER: lambda e: self._open_browser(),
+            ActionType.OPEN_YOUTUBE: lambda e: self._open_youtube(),
             ActionType.OPEN_CALCULATOR: lambda e: self._open_calculator(),
             ActionType.COPY: lambda e: b.hotkey("ctrl", "c"),
             ActionType.PASTE: lambda e: b.hotkey("ctrl", "v"),
@@ -114,6 +117,13 @@ class ActionController:
         if event.parameters and "x" in event.parameters and "y" in event.parameters:
             return event.parameters["x"], event.parameters["y"]
         return None
+
+    def _scroll(self, event: InputEvent):
+        amount = (self.settings.VOICE_SCROLL_AMOUNT
+                  if event.modality == Modality.VOICE else self.settings.SCROLL_AMOUNT)
+        if event.action == ActionType.SCROLL_DOWN:
+            amount = -amount
+        self.backend.scroll(amount)
 
     def _click(self, event: InputEvent):
         xy = self._xy(event)
@@ -149,6 +159,10 @@ class ActionController:
     def _open_browser(self):
         import webbrowser
         webbrowser.open("https://www.google.com")
+
+    def _open_youtube(self):
+        import webbrowser
+        webbrowser.open("https://www.youtube.com")
 
     def _open_calculator(self):
         import subprocess

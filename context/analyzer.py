@@ -23,7 +23,7 @@ def _label(score: float) -> str:
 @dataclass
 class EnvironmentState:
     lighting_score: float = 0.0
-    noise_score: float = 0.0          # higher = more noise
+    noise_score: float = 0.0          # higher = more ambient noise
     face_visibility: float = 0.0
     hand_visibility: float = 0.0
     eye_visibility: float = 0.0
@@ -34,8 +34,11 @@ class EnvironmentState:
 
     @property
     def noise_label(self) -> str:
-        # Noise is inverted: low noise score = GOOD
-        return _label(100 - self.noise_score)
+        if self.noise_score <= 30:
+            return "GOOD"
+        if self.noise_score <= 60:
+            return "MEDIUM"
+        return "POOR"
 
     @property
     def face_visibility_label(self) -> str:
@@ -65,13 +68,30 @@ class ContextAnalyzer:
         except Exception:
             return 0.0
 
-    def estimate_noise(self, audio_rms: Optional[float], noise_floor: float = 0.02) -> float:
-        """Return a 0-100 'amount of noise' score from an RMS audio level."""
+    def estimate_noise(self, audio_rms: Optional[float], noise_floor: float = 0.0008,
+                       noise_ceiling: float = 0.08) -> float:
+        """Return a 0-100 background-noise score based on room-level mic energy.
+
+        This intentionally tracks the room's background sound, not the user's voice.
+        """
         if audio_rms is None:
             return 0.0
-        excess = max(0.0, audio_rms - noise_floor)
-        score = min(100.0, excess * 800.0)
-        return score
+        if audio_rms <= noise_floor:
+            return 0.0
+        span = max(0.0001, noise_ceiling - noise_floor)
+        score = ((audio_rms - noise_floor) / span) * 100.0
+        return max(0.0, min(100.0, score))
+
+    def estimate_signal_level(self, audio_rms: Optional[float], signal_floor: float = 0.015,
+                             signal_ceiling: float = 0.18) -> float:
+        """Estimate how strong the speech signal is separately from room noise."""
+        if audio_rms is None:
+            return 0.0
+        if audio_rms <= signal_floor:
+            return 0.0
+        span = max(0.0001, signal_ceiling - signal_floor)
+        score = ((audio_rms - signal_floor) / span) * 100.0
+        return max(0.0, min(100.0, score))
 
     def visibility_from_landmarks(self, landmarks_detected: bool, landmark_count: int,
                                    expected_count: int) -> float:

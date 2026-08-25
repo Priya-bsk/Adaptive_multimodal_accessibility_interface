@@ -32,7 +32,10 @@ class VoiceReliabilityTracker:
             self.window.append(False)
             return 0.0
 
-        noise_penalty = inputs.noise_score * 0.4  # up to -40 points for max noise
+        # Background noise should reduce confidence, but a valid command that was
+        # actually recognized should still be actionable. Otherwise the app hears
+        # the phrase but rejects it before sending to the action layer.
+        noise_penalty = min(35.0, inputs.noise_score * 0.25)
         base = 100.0 - noise_penalty
 
         # translate avg_logprob (~ -0.1 good, ~ -1.5+ bad) into a 0-1 multiplier
@@ -45,6 +48,9 @@ class VoiceReliabilityTracker:
 
         if not inputs.command_matched:
             base *= 0.5  # heavily discount unmatched/unsupported utterances
+        else:
+            # keep a valid command above the execution threshold even under moderate noise
+            base = max(base, 60.0)
 
         self.window.append(inputs.command_matched)
         success_rate = sum(self.window) / len(self.window) if self.window else 0.0

@@ -33,6 +33,7 @@ class ActionType(str, Enum):
     BACK = "BACK"
     FORWARD = "FORWARD"
     OPEN_BROWSER = "OPEN_BROWSER"
+    OPEN_YOUTUBE = "OPEN_YOUTUBE"
     OPEN_CALCULATOR = "OPEN_CALCULATOR"
     COPY = "COPY"
     PASTE = "PASTE"

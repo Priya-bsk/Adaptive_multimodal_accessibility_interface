@@ -141,7 +141,7 @@ pip install pytest
 pytest -v
 ```
 
-Expected: **27 passed**. These were run and verified in the build
+Expected: **50 passed**. These were run and verified in the build
 environment before packaging (hardware-dependent modules — `detector.py`,
 `tracker.py`, `recognizer.py`, and the `ui/` package — were verified to
 import and byte-compile cleanly, but exercising them end-to-end requires a
@@ -158,13 +158,22 @@ real camera/microphone/display on your machine).
 | Gesture | Fist | Drag (press-and-hold) |
 | Gesture | Open palm | Pause gesture control |
 | Voice | "click" / "double click" / "right click" | Mouse click variants |
-| Voice | "scroll up" / "scroll down" | Scrolling |
+| Voice | "scroll up" / "scroll down" | Scroll up/down by 50 wheel units |
 | Voice | "go back" / "go forward" | Browser/window navigation |
-| Voice | "open browser" / "open calculator" | Launch apps |
+| Voice | "open browser" / "Chrome" | Open Google in the default browser |
+| Voice | "YouTube" / "open YouTube" | Open YouTube in the default browser |
+| Voice | "open calculator" | Launch the Windows calculator |
 | Voice | "copy" / "paste" / "select all" | Keyboard shortcuts |
 | Gaze | Look around | Move mouse cursor |
 | Gaze | Blink | Left click |
 | Voice + Gaze | "click" while looking at a target | Click at gaze position (fusion) |
+
+
+Voice commands are matched case-insensitively and may include common filler
+words, for example: "please click", "can you open Chrome", or "please scroll
+down now". In manual **VOICE** mode, a recognized command needs at least 20%
+voice reliability to execute. In **AUTO** mode, the normal 50% action threshold
+applies.
 
 ---
 

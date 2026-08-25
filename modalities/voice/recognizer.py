@@ -14,6 +14,14 @@ import numpy as np
 from config.settings import SETTINGS
 from modalities.voice.commands import parse_command
 
+
+def is_voice_signal_sufficient(rms: float, min_rms: float = SETTINGS.VOICE_SIGNAL_MIN_RMS) -> bool:
+    """Accept quiet-but-usable speech without triggering on room noise."""
+    if rms is None:
+        return False
+    return float(rms) >= min_rms
+
+
 try:
     from faster_whisper import WhisperModel
     _HAS_WHISPER = True
@@ -49,7 +57,16 @@ class VoiceRecognizer:
 
     def transcribe(self, audio: np.ndarray, sample_rate: int = SETTINGS.AUDIO_SAMPLE_RATE) -> RecognitionResult:
         """audio: float32 mono PCM array in range [-1, 1]."""
-        segments, _info = self._model.transcribe(audio, language="en", beam_size=1)
+        segments, _info = self._model.transcribe(
+            audio,
+            language="en",
+            beam_size=5,
+            best_of=5,
+            vad_filter=True,
+            condition_on_previous_text=False,
+            temperature=(0.0, 0.2, 0.4),
+            word_timestamps=False,
+        )
         text_parts = []
         logprobs = []
         for seg in segments:

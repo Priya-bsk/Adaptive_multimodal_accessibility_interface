@@ -42,6 +42,7 @@ from modalities.gesture.gestures import GestureType, GESTURE_TO_ACTION
 from modalities.voice.reliability import VoiceReliabilityTracker, VoiceReliabilityInputs
 from modalities.gaze.calibration import GazeCalibrator
 from ui.gaze_calibration_dialog import GazeCalibrationDialog
+from modalities.voice.recognizer import is_voice_signal_sufficient
 
 
 class MainWindow(QMainWindow):
@@ -68,7 +69,10 @@ class MainWindow(QMainWindow):
         self.last_gaze_reliability = 0.0
         self.last_voice_action = None
         self.last_voice_confidence = 0.0
+        self.last_noise_score = 0.0
+        self._last_voice_rms = 0.0
         self.last_lighting = 100.0
+        self._last_voice_score = 0.0
         self._gaze_raw_samples = deque(maxlen=120)
 
         self._build_ui()
@@ -147,7 +151,7 @@ class MainWindow(QMainWindow):
         env_card, env_layout = make_card("Environment")
         self.env_rows = {
             "lighting": LabeledStatusRow("Lighting:"),
-            "noise": LabeledStatusRow("Noise:"),
+            "noise": LabeledStatusRow("Background Noise:"),
             "face": LabeledStatusRow("Face Visibility:"),
             "hand": LabeledStatusRow("Hand Visibility:"),
             "eye": LabeledStatusRow("Eye Visibility:"),
@@ -338,6 +342,7 @@ class MainWindow(QMainWindow):
             eyes_detected=eyes, eye_landmark_ratio=1.0 if eyes else 0.0,
         )
         env.lighting_score = self.last_lighting
+        env.noise_score = self.last_noise_score
         self._update_environment_panel(env)
 
     def _on_lighting_ready(self, lighting: float):
@@ -401,19 +406,32 @@ class MainWindow(QMainWindow):
             self._maybe_execute(Modality.GAZE, ActionType.CLICK, self.last_gaze_reliability,
                                  params={"x": self.last_gaze_point[0], "y": self.last_gaze_point[1]})
 
-    def _on_voice_level(self, rms: float, noise_score: float):
-        volume_pct = min(100.0, rms * 500.0)
-        status = "GOOD" if noise_score < 40 else ("MEDIUM" if noise_score < 70 else "POOR")
+    def _on_voice_level(self, rms: float, noise_score: float, signal_score: float = None):
+        self._last_voice_rms = rms
+        self.last_noise_score = noise_score
+        if signal_score is None:
+            signal_score = self.context_analyzer.estimate_signal_level(rms)
+        volume_pct = min(100.0, signal_score)
+        status = "GOOD" if signal_score >= 50 else ("MEDIUM" if signal_score >= 25 else "POOR")
         self.microphone_widget.update_levels(volume_pct, noise_score, status)
 
-    def _on_voice_recognition(self, text: str, avg_logprob: float, command):
+        if not is_voice_signal_sufficient(rms):
+            self.last_voice_confidence = 0.0
+            self.reliability_engine.update(voice=0.0)
+            self._last_voice_score = 0.0
+
+    def _on_voice_recognition(self, text: str, avg_logprob: float, command, rms: float = 0.0):
         action = ActionType[command] if command else None
         self.last_voice_action = action
+        self._last_voice_rms = float(rms)
         reliability = self.voice_reliability_tracker.compute(VoiceReliabilityInputs(
-            audio_level_ok=True, noise_score=30.0, command_matched=action is not None,
+            audio_level_ok=is_voice_signal_sufficient(self._last_voice_rms),
+            noise_score=self.last_noise_score,
+            command_matched=action is not None,
             whisper_avg_logprob=avg_logprob,
         ))
         self.last_voice_confidence = reliability
+        self._last_voice_score = reliability
         self.reliability_engine.update(voice=reliability)
         if text:
             self._append_log(f'Heard: "{text}"')
@@ -425,7 +443,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def _update_environment_panel(self, env: EnvironmentState):
         self.env_rows["lighting"].set_value(env.lighting_label)
-        self.env_rows["noise"].set_value(env.noise_label)
+        self.env_rows["noise"].set_value(f"{env.noise_label} ({env.noise_score:.1f}%)")
         self.env_rows["face"].set_value(env.face_visibility_label)
         self.env_rows["hand"].set_value(env.hand_visibility_label)
         self.env_rows["eye"].set_value(env.eye_visibility_label)
@@ -502,7 +520,15 @@ class MainWindow(QMainWindow):
             return
         if self.manual_mode != Modality.NONE and self.manual_mode != modality:
             return
-        if self.manual_mode == Modality.NONE and self.decision_engine.current_modality not in (modality, Modality.NONE):
+
+        if self.manual_mode != Modality.NONE:
+            auto_allowed = modality == self.manual_mode
+        else:
+            auto_allowed = (
+                modality == Modality.VOICE or
+                self.decision_engine.current_modality in (modality, Modality.NONE)
+            )
+        if not auto_allowed:
             return
 
         # Try fusion first if both voice+gaze are strong and this is a compatible voice action.
@@ -519,7 +545,10 @@ class MainWindow(QMainWindow):
         self._execute_event(event, command=action.value)
 
     def _execute_event(self, event: InputEvent, command: str):
-        executed = self.action_controller.execute(event)
+        manual_voice_threshold = None
+        if self.manual_mode == Modality.VOICE and event.modality == Modality.VOICE:
+            manual_voice_threshold = SETTINGS.MANUAL_VOICE_MIN_RELIABILITY
+        executed = self.action_controller.execute(event, min_confidence=manual_voice_threshold)
         if executed:
             self.logger.log_action(LogRecordAction(
                 timestamp=time(), modality=event.modality.value, command=command,

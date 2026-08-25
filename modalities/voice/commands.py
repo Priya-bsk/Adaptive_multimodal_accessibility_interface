@@ -19,8 +19,9 @@ COMMAND_MAP = [
     (r"\bpause\b|\bstop\b|\bpause\s*gesture\b", ActionType.PAUSE_GESTURE),
     (r"\bgo\s*back\b|\bback\b", ActionType.BACK),
     (r"\bgo\s*forward\b|\bforward\b", ActionType.FORWARD),
-    (r"\bopen\s*browser\b|\bbrowser\b", ActionType.OPEN_BROWSER),
-    (r"\bopen\s*calculator\b|\bcalculator\b", ActionType.OPEN_CALCULATOR),
+    (r"\byoutube\b", ActionType.OPEN_YOUTUBE),
+    (r"\bopen\s*(?:the\s+)?browser\b|\bbrowser\b|\bchrome\b", ActionType.OPEN_BROWSER),
+    (r"\bopen\s*(?:the\s+)?calculator\b|\bcalculator\b", ActionType.OPEN_CALCULATOR),
     (r"\bselect\s*all\b", ActionType.SELECT_ALL),
     (r"\bcopy\b", ActionType.COPY),
     (r"\bpaste\b", ActionType.PASTE),
@@ -28,7 +29,16 @@ COMMAND_MAP = [
 
 
 def normalize(text: str) -> str:
-    return re.sub(r"[^a-z\s]", "", text.lower()).strip()
+    if not text:
+        return ""
+    text = re.sub(r"[^a-z\s]", " ", text.lower())
+    text = re.sub(
+        r"\b(?:please|can|could|would|you|kindly|uh|um|hey|now|the|a|an)\b",
+        " ",
+        text,
+    )
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
 
 
 def parse_command(text: str) -> Optional[ActionType]:
@@ -58,6 +68,8 @@ SUPPORTED_PHRASES = [
     "forward",
     "open browser",
     "browser",
+    "chrome",
+    "youtube",
     "open calculator",
     "calculator",
     "copy",

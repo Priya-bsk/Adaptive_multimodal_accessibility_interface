@@ -5,12 +5,13 @@ All camera/MediaPipe/Whisper processing happens here, off the GUI thread.
 Results are published to the UI exclusively via Qt signals.
 """
 
-from time import time
+from time import perf_counter
 
 from PySide6.QtCore import QObject, QThread, Signal
 
 from config.settings import SETTINGS
 from context.analyzer import ContextAnalyzer
+from modalities.voice.recognizer import is_voice_signal_sufficient
 
 
 class CameraWorker(QObject):
@@ -61,7 +62,9 @@ class CameraWorker(QObject):
         self._loop()
 
     def _loop(self):
+        frame_interval = 1.0 / max(1, SETTINGS.CAMERA_FPS_TARGET)
         while self._running:
+            frame_started = perf_counter()
             ok, frame = self._cap.read()
             if not ok:
                 continue
@@ -94,6 +97,11 @@ class CameraWorker(QObject):
             self.detection_summary.emit(face_detected, hands_detected, eyes_detected)
             self.frame_ready.emit(annotated)
 
+            elapsed = perf_counter() - frame_started
+            remaining = frame_interval - elapsed
+            if remaining > 0:
+                QThread.msleep(int(remaining * 1000))
+
     def stop(self):
         self._running = False
         if self._cap is not None:
@@ -107,8 +115,8 @@ class CameraWorker(QObject):
 class VoiceWorker(QObject):
     """Continuously records short audio blocks, transcribes them, and emits results."""
 
-    recognition_ready = Signal(str, float, object)  # text, avg_logprob, command (str|None)
-    level_ready = Signal(float, float)               # rms, noise_score
+    recognition_ready = Signal(str, float, object, float)  # text, avg_logprob, command (str|None), rms
+    level_ready = Signal(float, float, float)              # rms, noise_score, signal_score
     error = Signal(str)
     started_ok = Signal()
 
@@ -118,6 +126,7 @@ class VoiceWorker(QObject):
         self._recognizer = None
         self._mic = None
         self._context = ContextAnalyzer()
+        self._noise_floor_rms = 0.0008
 
     def start(self):
         try:
@@ -143,15 +152,26 @@ class VoiceWorker(QObject):
                 break
 
             rms = MicrophoneStream.rms_level(audio)
-            noise_score = self._context.estimate_noise(rms)
-            self.level_ready.emit(rms, noise_score)
+            voice_active = is_voice_signal_sufficient(rms)
+            if not voice_active:
+                self._noise_floor_rms = (0.9 * self._noise_floor_rms) + (0.1 * rms)
+            noise_score = self._context.estimate_noise(self._noise_floor_rms)
+            signal_score = self._context.estimate_signal_level(
+                rms,
+                signal_floor=max(SETTINGS.VOICE_SIGNAL_MIN_RMS, self._noise_floor_rms * 1.5),
+                signal_ceiling=self._noise_floor_rms + 0.08,
+            )
+            self.level_ready.emit(rms, noise_score, signal_score)
 
-            if rms < 0.01:
-                continue  # skip transcription for near-silence
+            if not voice_active:
+                continue  # skip transcription for near-silence / very quiet speech
+
+            if noise_score > 80 and rms < 0.004:
+                continue
 
             try:
                 result = self._recognizer.transcribe(audio)
-                self.recognition_ready.emit(result.text, result.avg_logprob, result.command)
+                self.recognition_ready.emit(result.text, result.avg_logprob, result.command, rms)
             except Exception as e:
                 self.error.emit(f"Transcription error: {e}")
 

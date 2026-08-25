@@ -47,7 +47,8 @@ class LabeledStatusRow(QWidget):
 
     def set_value(self, value: str):
         self.value_label.setText(value)
-        color = LEVEL_COLORS.get(value.upper(), "#e8eaf0")
+        status = value.strip().upper().split(maxsplit=1)[0]
+        color = LEVEL_COLORS.get(status, "#e8eaf0")
         self.value_label.setStyleSheet(f"font-weight: 700; color: {color};")
 
 

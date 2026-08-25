@@ -13,6 +13,7 @@ class Settings:
     # ---- Reliability thresholds (0-100 scale) ----
     GESTURE_MIN_RELIABILITY: int = 50
     VOICE_MIN_RELIABILITY: int = 50
+    MANUAL_VOICE_MIN_RELIABILITY: int = 20
     GAZE_MIN_RELIABILITY: int = 50
 
     GOOD_RELIABILITY: int = 75
@@ -40,12 +41,14 @@ class Settings:
     CAMERA_HEIGHT: int = 480
     CAMERA_FPS_TARGET: int = 24
     SCROLL_AMOUNT: int = 5
+    VOICE_SCROLL_AMOUNT: int = 100
     GAZE_SMOOTHING: float = 0.15
     GAZE_DEADZONE_PX: int = 6
     CURSOR_SAFE_MARGIN: int = 8
 
     AUDIO_SAMPLE_RATE: int = 16000
-    AUDIO_BLOCK_SECONDS: float = 2.5
+    AUDIO_BLOCK_SECONDS: float = 1.5
+    VOICE_SIGNAL_MIN_RMS: float = 0.0008
 
     # ---- Whisper ----
     WHISPER_MODEL_SIZE: str = "base"
