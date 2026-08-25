@@ -108,6 +108,7 @@ class GazeTracker:
         right_iris_pts = [pts[i] for i in RIGHT_IRIS] if len(pts) > max(RIGHT_IRIS) else None
 
         out["face_detected"] = True
+        out["eyes_detected"] = True
 
         # Normalize iris position within each eye to reduce head-position drift.
         if left_iris_pts and right_iris_pts:

@@ -36,8 +36,12 @@ class VoiceReliabilityTracker:
         base = 100.0 - noise_penalty
 
         # translate avg_logprob (~ -0.1 good, ~ -1.5+ bad) into a 0-1 multiplier
-        logprob_component = max(0.0, min(1.0, 1.0 + (inputs.whisper_avg_logprob / 1.5)))
-        base *= (0.6 + 0.4 * logprob_component)
+        logprob_component = max(
+            0.0,
+            min(1.0, 1.0 + (inputs.whisper_avg_logprob / 2.0))
+        )
+
+        base *= (0.8 + 0.2 * logprob_component)
 
         if not inputs.command_matched:
             base *= 0.5  # heavily discount unmatched/unsupported utterances
