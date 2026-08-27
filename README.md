@@ -17,7 +17,7 @@ adaptive-accessibility/
 ├── app.py                     # Entry point: python app.py
 ├── requirements.txt
 ├── pytest.ini
-├── config/settings.py         # All tunable thresholds, centralized
+├── config/settings.py         # Central tunable thresholds and settings
 ├── models/events.py           # Shared data classes (InputEvent, Modality, etc.)
 ├── adaptive/
 │   ├── decision_engine.py     # Rules 1-4 + temporal-stability switching logic
@@ -41,7 +41,10 @@ adaptive-accessibility/
     ├── test_decision_engine.py
     ├── test_fusion.py
     ├── test_commands.py
-    └── test_action_controller.py
+    ├── test_action_controller.py
+    ├── test_gestures.py
+    ├── test_gaze_calibration.py
+    └── test_gaze_reliability.py
 ```
 
 **Note on the `logging/` → `eventlog/` rename:** the PRD's suggested folder
@@ -121,11 +124,10 @@ Then:
 Eye-gaze mouse control needs a short 5-point calibration (top-left,
 top-right, center, bottom-left, bottom-right) before it can map your gaze to
 screen coordinates accurately. The `GazeCalibrator` class in
-`modalities/gaze/calibration.py` implements this; wire it into a simple
-on-screen calibration dialog if you want a guided flow (the MVP ships the
-calibration engine and its unit-testable math — a dedicated calibration
-*wizard UI* was left as a follow-up per the PRD's "simple calibration is
-sufficient" guidance).
+`modalities/gaze/calibration.py` implements the mapping, and the
+**CALIBRATE GAZE** button opens the full-screen guided dialog. The dialog
+collects stable samples at each target and applies the calibration to later
+gaze cursor movement.
 
 ---
 
@@ -141,11 +143,12 @@ pip install pytest
 pytest -v
 ```
 
-Expected: **50 passed**. These were run and verified in the build
-environment before packaging (hardware-dependent modules — `detector.py`,
-`tracker.py`, `recognizer.py`, and the `ui/` package — were verified to
-import and byte-compile cleanly, but exercising them end-to-end requires a
-real camera/microphone/display on your machine).
+The repository contains 51 tests. They exercise the pure or mockable logic
+without requiring a camera, microphone, Whisper model, or display:
+arbitration, fusion, action safety, command parsing, gesture recognition,
+gaze calibration, and gaze reliability. Hardware-dependent modules —
+`detector.py`, `tracker.py`, `recognizer.py`, and the Qt workers/UI — are not
+tested end-to-end and require real devices for meaningful verification.
 
 ---
 
@@ -154,9 +157,9 @@ real camera/microphone/display on your machine).
 | Modality | Input | Action |
 |---|---|---|
 | Gesture | Pinch (thumb↔index) | Left click |
-| Gesture | Swipe up / down | Scroll up / down |
-| Gesture | Fist | Drag (press-and-hold) |
-| Gesture | Open palm | Pause gesture control |
+| Gesture | Open palm Swipe up / down | Scroll up / down |
+| Gesture | V-shape (index + middle fingers) | Save a screenshot to `screenshots/` |
+| Gesture | Fist | Emits a gesture-pause event |
 | Voice | "click" / "double click" / "right click" | Mouse click variants |
 | Voice | "scroll up" / "scroll down" | Scroll up/down by 50 wheel units |
 | Voice | "go back" / "go forward" | Browser/window navigation |
@@ -191,7 +194,9 @@ FUSION_THRESHOLD         = 75
 ACTION_COOLDOWN          = 0.6    # seconds
 ```
 
-Adjust these to tune sensitivity/stability without touching engine code.
+Most thresholds can be adjusted here to tune sensitivity and stability. Some
+recognition constants remain local to their modality implementations, such
+as the gaze blink EAR threshold and certain gesture geometry thresholds.
 
 ---
 
@@ -210,6 +215,12 @@ Adjust these to tune sensitivity/stability without touching engine code.
   panel instead of crashing the app; the system continues with whatever
   modalities remain available.
 
+The current action layer treats `PAUSE_GESTURE` as a no-op event. Therefore,
+fist and open-palm pause signals are logged/processed but do not currently
+change the application state or disable gesture input. Drag actions are
+defined in the shared action model and controller, but no gesture currently
+emits drag start/end events.
+
 ---
 
 ## 9. Known MVP simplifications (intentional, per PRD non-goals)
@@ -221,6 +232,10 @@ Adjust these to tune sensitivity/stability without touching engine code.
 * Voice vocabulary is intentionally small and fixed (PRD §22).
 * Fusion supports exactly one pattern: voice supplies the action, gaze
   supplies the target — no three-way fusion.
+* In AUTO mode, recognized voice commands remain eligible even when the
+  decision engine currently displays gesture or gaze as the selected mode.
+* Fusion uses the latest stored gaze target and does not yet expire stale
+  gaze positions.
 
 ---
 
